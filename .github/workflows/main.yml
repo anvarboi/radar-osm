@@ -1,0 +1,17 @@
+name: OSM speeds
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run
+        run: python3 radar2.py radars_all.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: osm-results
+          path: |
+            results.csv
+            update.sql
