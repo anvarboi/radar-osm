@@ -42,20 +42,30 @@ def refs(text):
 
 def nr(x): return re.sub(r"[^A-Z0-9]", "", (x or "").upper())
 
+import random
+
 def batch(rows):
     parts = "".join(f'way(around:{RADIUS},{float(r["lat"])},{float(r["lng"])})["highway"];' for r in rows)
-    data = urllib.parse.urlencode({"data": f"[out:json][timeout:40];({parts});out tags geom;"}).encode()
+    data = urllib.parse.urlencode({"data": f"[out:json][timeout:25];({parts});out tags geom;"}).encode()
+    eps = EP[:]
+    random.shuffle(eps)
     last = None
-    for a in range(4):
-        try:
-            rq = urllib.request.Request(EP[a % len(EP)], data=data, headers={"User-Agent": "radarx/1.0", "Accept": "*/*"})
-            with urllib.request.urlopen(rq, timeout=60) as r:
-                return json.load(r)["elements"]
-        except Exception as e:
-            last = e
-            w = 10*(2**a)
-            print(f"   xato: {e}. {w}s keyin qayta ({a+1}/4)", flush=True)
-            time.sleep(w)
+    for rnd in range(2):
+        for ep in eps:
+            try:
+                rq = urllib.request.Request(ep, data=data, headers={
+                    "User-Agent": "radarx-osm-speeds/1.0 (github.com/anvarboi/silk-road-skywatch)",
+                    "Accept": "application/json"})
+                with urllib.request.urlopen(rq, timeout=45) as r:
+                    j = json.loads(r.read().decode("utf-8", "replace"))
+                if "elements" not in j or "runtime error" in str(j.get("remark", "")).lower():
+                    raise RuntimeError(str(j.get("remark", "bo'sh javob"))[:60])
+                return j["elements"]
+            except Exception as e:
+                last = e
+                print(f"   xato ({ep.split('/')[2]}): {str(e)[:60]}", flush=True)
+                time.sleep(2)
+        time.sleep(20 * (rnd + 1))
     raise RuntimeError(f"Overpass xato: {last}")
 
 def decide(row, els):
